@@ -1,9 +1,9 @@
 import { db } from "../db";
 import { conversations, messages } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import crypto from "crypto";
 
-export async function getOrCreateConversation(sessionId?: string) {
+export function getOrCreateConversation(sessionId?: string) {
   if (sessionId) {
     const existing = db
       .select()
@@ -25,7 +25,7 @@ export async function getOrCreateConversation(sessionId?: string) {
   return { id };
 }
 
-export async function saveMessage(
+export function saveMessage(
   conversationId: string,
   sender: "user" | "ai",
   text: string
@@ -38,3 +38,20 @@ export async function saveMessage(
     createdAt: new Date().toISOString(),
   }).run();
 }
+
+export function getConversationHistory(conversationId: string) {
+  const rows = db
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(asc(messages.createdAt))
+    .all();
+
+  return rows
+    .filter((m) => m.sender === "user") 
+    .map((m) => ({
+      role: "user" as const,
+      content: m.text,
+    }));
+}
+

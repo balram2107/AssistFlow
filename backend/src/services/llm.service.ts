@@ -1,14 +1,40 @@
-export async function generateReply(
-  userMessage: string
-): Promise<string> {
-  // TEMP: deterministic stub
-  if (userMessage.toLowerCase().includes("ship")) {
-    return "Yes, we ship worldwide. Delivery usually takes 5–7 business days.";
-  }
+import "dotenv/config";
+import OpenAI from "openai";
 
-  if (userMessage.toLowerCase().includes("return")) {
-    return "We offer a 30-day return policy on unused items.";
-  }
+const client = new OpenAI({
+  apiKey: process.env.PERPLEXITY_API_KEY!,
+  baseURL: "https://api.perplexity.ai",
+});
 
-  return "Thanks for your message! Our support team will get back to you shortly.";
+const SYSTEM_PROMPT = `
+You are a helpful support agent for a small e-commerce store.
+
+Store info:
+- Shipping: Worldwide, delivery in 5–7 business days
+- Returns: 30-day return policy on unused items
+- Support hours: Mon–Fri, 9am–6pm IST
+
+Answer clearly and concisely.
+`;
+
+export async function generateReply(userMessage: string): Promise<string> {
+  try {
+    const response = await client.chat.completions.create({
+      model: "sonar",
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: userMessage },
+      ],
+      max_tokens: 200,
+      temperature: 0.3,
+    });
+
+    return (
+      response.choices[0]?.message?.content ??
+      "Sorry, I couldn’t generate a response."
+    );
+  } catch (error) {
+    console.error("Perplexity error:", error);
+    return "Sorry, I'm having trouble responding right now.";
+  }
 }
